@@ -31,6 +31,7 @@ CMD_STATUS_FLAG = 0x03000003
 CMD_CHAIN_REORDER = 0x01040001
 CMD_FS_GET = 0x01030000
 CMD_FS_SET = 0x01030001
+CMD_CHAIN_IO = 0x01050001
 CMD_EXP_TARGET = 0x01060002
 CMD_EXP_RANGE = 0x01060003
 CMD_SET_BLOCK_ALG = 0x01040002
@@ -39,11 +40,13 @@ CMD_SET_SCENE_VOL = 0x01090001
 CMD_SET_SCENE_BPM = 0x01090002
 CMD_SET_SCENE_STATES = 0x01090004
 CMD_SET_SCENE_NAME = 0x01090007
+CMD_DSP_TELEMETRY = 0x010A0003
 CMD_USER_IR_UPLOAD = 0x04000000
 CMD_USER_IR_NAMES = 0x04000003
 CMD_SAVE_PRESET = 0x05000000
 CMD_ACK = 0x06000000
 CMD_NAM_UPLOAD = 0x08000000
+CMD_NAM_DELETE = 0x08000001
 CMD_NAM_NAMES = 0x08000003
 
 
@@ -330,6 +333,29 @@ class AmperoDevice:
         self.send(CMD_CHAIN_REORDER, bytes(order_12[:12]), kind=0x12)
         time.sleep(0.05)
 
+    def set_chain_io_live(self, chain: int, io_code: int) -> None:
+        """Set live chain I/O routing (e.g. chain=1, io_code=5 for Chain A->B serial; chain=0, io_code=2 for USB Re-Amp)."""
+        self.send(CMD_CHAIN_IO, struct.pack("<hh", chain, io_code), kind=0x12)
+        time.sleep(0.08)
+
+    def get_slot_dsp_headroom(self, slot: int) -> float:
+        """Query live remaining DSP headroom for a single effect slot (0..11) via 0x010a0003."""
+        resp = self.request(
+            CMD_DSP_TELEMETRY,
+            struct.pack("<I", slot),
+            expect_cmd=CMD_DSP_TELEMETRY,
+            kind=0x11,
+            timeout=2.5,
+        )
+        if len(resp) >= 8:
+            return round(float(struct.unpack_from("<If", resp, 0)[1]), 1)
+        return 0.0
+
+    def check_dsp_live(self, active_slots: list[int]) -> dict[int, float]:
+        """Query live DSP headroom across all specified active slots."""
+        time.sleep(0.15)
+        return {s: self.get_slot_dsp_headroom(s) for s in active_slots}
+
     def set_footswitches_live(self, fs_codes: list[int]) -> None:
         """Assign footswitch click functions (e.g. [27, 28, 29, 30] for Scene 1..4)."""
         self.send(CMD_FS_SET, bytes(c & 0xFF for c in fs_codes), kind=0x12)
@@ -434,4 +460,19 @@ class AmperoDevice:
             "ack_ok": bool(ack_ok == 1),
             "ack_cmd": f"0x{ack_cmd:08x}",
             "ack_num": ack_num,
+        }
+
+    def delete_nam(self, nam_slot: int) -> dict[str, Any]:
+        """Delete a NAM capture from slot 1..30 on the Ampero II."""
+        if not (1 <= nam_slot <= 30):
+            raise ValueError("nam_slot must be 1..30")
+        slot_idx = nam_slot - 1
+        self.send(CMD_NAM_DELETE, struct.pack("<I", slot_idx), kind=0x12)
+        time.sleep(0.5)
+        remaining = {n["slot"]: n["name"] for n in self.get_nam_names()}
+        return {
+            "nam_slot": nam_slot,
+            "deleted": nam_slot not in remaining,
+            "remaining_count": len(remaining),
+            "free_slots": [s for s in range(1, 31) if s not in remaining],
         }

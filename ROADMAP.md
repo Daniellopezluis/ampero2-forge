@@ -22,14 +22,14 @@ A living plan for turning everything built for the **Hotone Ampero II** into pol
 ### 1. Expand MCP Server Tools & Cross-Model Support (`v0.2.0`)
 *Goal: Bring all standalone script capabilities directly into the MCP server and support Ampero II Stomp & Stage out of the box.*
 
-- [ ] Expose remaining hardware tools in `server.py`:
+- [x] Expose remaining hardware tools in `server.py`:
   - `ampero_check_dsp` (live per-slot `0x010a0003` headroom check)
   - `ampero_reamp_level_preset` (real-guitar-DI WDM-KS USB Re-Amp LUFS leveling)
-  - `ampero_delete_nam` & `ampero_audit_unused` (find/clean unused NAMs, User IRs, and `.clo` Clones)
-  - `ampero_set_footswitches` & `ampero_set_exp`
-  - `ampero_export_backup` (direct USB-MIDI preset dump to `.prst` / `.zip` without opening Ampero II Editor)
-- [ ] Auto-detect model differences (Ampero II 4-scene vs Stomp 3-scene vs Stage 5-scene; slots per bank; footswitch count).
-- [ ] Add GitHub Actions CI (`pytest` on every push) and step-by-step setup guides for **Antigravity**, **Claude Desktop**, and **Cursor**.
+  - `ampero_delete_nam` & `ampero_audit_unused` (find/clean unused NAMs and User IRs)
+  - `ampero_set_footswitches` & `ampero_set_exp` (Auto-OFF Wah / exact-max Patch Volume)
+  - `ampero_export_backup` (direct USB-MIDI preset dump to `.prst` + SHA-256 `manifest.json` + `.zip` without opening Ampero II Editor)
+- [x] Add GitHub Actions CI (`pytest` on every push across Python 3.10 & 3.12).
+- [ ] Auto-detect model differences (Ampero II 4-scene vs Stomp 3-scene vs Stage 5-scene; slots per bank; footswitch count) and add detailed setup guides for **Antigravity**, **Claude Desktop**, and **Cursor**.
 
 ---
 

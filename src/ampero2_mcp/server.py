@@ -422,6 +422,457 @@ def ampero_upload_nam(
     return res
 
 
+@mcp.tool()
+def ampero_delete_nam(nam_slot: int) -> dict[str, Any]:
+    """Delete a NAM capture from slot 1..30 on the Ampero II and return remaining free slots."""
+    with AmperoDevice() as dev:
+        return dev.delete_nam(nam_slot=nam_slot)
+
+
+# =============================================================================
+# DSP Diagnostics, Audits, Controls, Backup & Re-Amp Leveling Tools (v0.2)
+# =============================================================================
+
+
+@mcp.tool()
+def ampero_check_dsp(slot: str, all_scenes: bool = True) -> dict[str, Any]:
+    """Check live per-slot DSP headroom (0x010a0003) on a preset to verify zero overload.
+
+    Args:
+        slot: Preset slot label (e.g. 'A35-3').
+        all_scenes: Check every scene (default True) or only Scene 1 (False).
+    """
+    import time
+
+    db = get_alg_db()
+    idx = slot_label_to_index(slot)
+    with AmperoDevice() as dev:
+        dev.select_preset(idx)
+        time.sleep(0.30)
+        _, preset = dev.get_preset(idx)
+        active = [s for s in range(12) if preset.get_slot_alg(s) != 0xFFFFFFFF]
+        slot_names = {
+            s: (db.get(preset.get_slot_alg(s)).name if db.get(preset.get_slot_alg(s)) else f"Slot {s}")
+            for s in active
+        }
+        scenes_report = []
+        n_check = preset.n_scenes if all_scenes else 1
+        overall_ok = True
+        for sc in range(n_check):
+            dev.set_scene(sc)
+            vals = dev.check_dsp_live(active)
+            sc_ok = all(v > 0.0 for v in vals.values()) if vals else True
+            if not sc_ok:
+                overall_ok = False
+            scenes_report.append(
+                {
+                    "scene": sc,
+                    "name": preset.get_scene_name(sc),
+                    "ok": sc_ok,
+                    "min_headroom": min(vals.values()) if vals else 0.0,
+                    "slots": {f"{s}:{slot_names[s]}": v for s, v in vals.items()},
+                }
+            )
+        dev.set_scene(0)
+        return {
+            "slot": index_to_slot_label(idx),
+            "name": preset.name,
+            "dsp_ok": overall_ok,
+            "scenes": scenes_report,
+        }
+
+
+@mcp.tool()
+def ampero_audit_unused(start_slot: str = "A33-1", end_slot: str = "A46-4") -> dict[str, Any]:
+    """Scan presets in a slot range to find unused NAM captures and User IRs on the Ampero II."""
+    s_idx = slot_label_to_index(start_slot)
+    e_idx = slot_label_to_index(end_slot)
+    with AmperoDevice() as dev:
+        nams = dev.get_nam_names()
+        irs = dev.get_user_ir_names()
+        nam_users: dict[int, list[str]] = {n["slot"]: [] for n in nams}
+        ir_users: dict[int, list[str]] = {r["slot"]: [] for r in irs}
+        scanned = 0
+        for idx in range(s_idx, e_idx + 1):
+            _, p = dev.get_preset(idx)
+            if not p.name or p.name == "Empty":
+                continue
+            scanned += 1
+            label = f"{index_to_slot_label(idx)} ({p.name})"
+            seen_nams: set[int] = set()
+            seen_irs: set[int] = set()
+            for s in range(12):
+                alg = p.get_slot_alg(s)
+                if 0x10000000 <= alg <= 0x1000001D:
+                    nslot = (alg - 0x10000000) + 1
+                    if nslot in nam_users and nslot not in seen_nams:
+                        nam_users[nslot].append(label)
+                        seen_nams.add(nslot)
+                elif 0x0A100000 <= alg <= 0x0A1000FF:
+                    islot = (alg - 0x0A100000) + 1
+                    if islot in ir_users and islot not in seen_irs:
+                        ir_users[islot].append(label)
+                        seen_irs.add(islot)
+
+        unused_nams = [n for n in nams if not nam_users[n["slot"]]]
+        unused_irs = [r for r in irs if not ir_users[r["slot"]]]
+        return {
+            "range": f"{start_slot}..{end_slot}",
+            "presets_scanned": scanned,
+            "nam_total": len(nams),
+            "unused_nams": unused_nams,
+            "nam_usage": {f"NAM#{k}": v for k, v in nam_users.items() if v},
+            "user_ir_total": len(irs),
+            "unused_user_irs": unused_irs,
+        }
+
+
+@mcp.tool()
+def ampero_set_footswitches(
+    slot: str,
+    fs_codes: list[int],
+    backup_first: bool = True,
+) -> dict[str, Any]:
+    """Assign footswitch click functions on a preset live and save (e.g. [27, 28, 29, 30] for Scenes 1..4)."""
+    import time
+
+    idx = slot_label_to_index(slot)
+    with AmperoDevice() as dev:
+        backup_path = dev.backup_slot_to_file(idx, DEFAULT_BACKUP_DIR) if backup_first else None
+        dev.select_preset(idx)
+        time.sleep(0.20)
+        _, preset = dev.get_preset(idx)
+        dev.set_scene(0)
+        dev.set_footswitches_live(fs_codes)
+        dev.save_preset_live(idx, preset.name)
+        return {
+            "slot": index_to_slot_label(idx),
+            "name": preset.name,
+            "fs_codes": fs_codes,
+            "backup_saved": backup_path,
+        }
+
+
+@mcp.tool()
+def ampero_set_exp(
+    slot: str,
+    mode: str = "volume",
+    wah_slot: int | None = None,
+    max_volume: float | None = None,
+    auto_off: bool = True,
+    off_time_ms: float = 600.0,
+    backup_first: bool = True,
+) -> dict[str, Any]:
+    """Assign EXP 1 on a preset to Patch Volume (matching actual Scene Volume) or Auto-OFF Wah.
+
+    Args:
+        slot: Preset slot label (e.g. 'A35-3').
+        mode: 'volume' (default) or 'wah'.
+        wah_slot: 0-based effect slot index of the Wah block (auto-detected if omitted in 'wah' mode).
+        max_volume: Optional max Patch Volume for 'volume' mode (defaults to preset's actual Scene 1 Volume).
+        auto_off: Enable Auto-OFF in 'wah' mode (default True).
+        off_time_ms: Auto-OFF delay in milliseconds (default 600).
+        backup_first: Automatically save a pre-write backup (default True).
+    """
+    import time
+
+    db = get_alg_db()
+    idx = slot_label_to_index(slot)
+    with AmperoDevice() as dev:
+        backup_path = dev.backup_slot_to_file(idx, DEFAULT_BACKUP_DIR) if backup_first else None
+        dev.select_preset(idx)
+        time.sleep(0.20)
+        _, preset = dev.get_preset(idx)
+        dev.set_scene(0)
+
+        mode_l = mode.strip().lower()
+        if mode_l == "volume":
+            target_max = float(max_volume) if max_volume is not None else float(preset.get_scene_volume(0))
+            dev.set_exp_volume_live(exp=0, target=0, min_val=0.0, max_val=target_max)
+            detail = {"mode": "volume", "min": 0.0, "max": target_max}
+        elif mode_l == "wah":
+            ws = wah_slot
+            if ws is None:
+                for s in range(12):
+                    spec = db.get(preset.get_slot_alg(s))
+                    if spec and spec.module == "WAH":
+                        ws = s
+                        break
+            if ws is None:
+                raise ValueError(f"No WAH block found in {slot} ({preset.name}); specify wah_slot explicitly.")
+            alg = preset.get_slot_alg(ws)
+            spec = db.get(alg)
+            if not spec:
+                raise ValueError(f"Unknown algorithm 0x{alg:08x} at slot {ws}")
+            pos_pid, _ = Preset._resolve_param(spec, "Position")
+            dev.set_exp_block_param_live(
+                chain_pos=ws,
+                module_index=spec.category_index,
+                alg_code=alg,
+                param_id=pos_pid,
+                exp=0,
+                target=0,
+                min_val=0.0,
+                max_val=100.0,
+                auto_off=auto_off,
+                off_time_ms=off_time_ms,
+            )
+            detail = {"mode": "wah", "wah_slot": ws, "alg": spec.name, "auto_off": auto_off, "off_time_ms": off_time_ms}
+        else:
+            raise ValueError("mode must be 'volume' or 'wah'")
+
+        dev.save_preset_live(idx, preset.name)
+        return {
+            "slot": index_to_slot_label(idx),
+            "name": preset.name,
+            "exp1": detail,
+            "backup_saved": backup_path,
+        }
+
+
+@mcp.tool()
+def ampero_export_backup(
+    start_slot: str = "A33-1",
+    end_slot: str = "A40-4",
+    output_dir: str = "",
+    include_empty: bool = False,
+    create_zip: bool = True,
+) -> dict[str, Any]:
+    """Export presets directly over USB-MIDI to .prst files + SHA-256 manifest + optional .zip archive.
+
+    No need to open Ampero II Editor!
+    """
+    import hashlib
+    import json
+    import re
+    import time
+    import zipfile
+
+    s_idx = slot_label_to_index(start_slot)
+    e_idx = slot_label_to_index(end_slot)
+    ts = time.strftime("%Y-%m-%d_%H-%M-%S")
+    base_dir = Path(output_dir) if output_dir else (DEFAULT_BACKUP_DIR / f"export_{ts}")
+    base_dir.mkdir(parents=True, exist_ok=True)
+
+    exported = []
+    with AmperoDevice() as dev:
+        for idx in range(s_idx, e_idx + 1):
+            _, p = dev.get_preset(idx)
+            if not include_empty and (not p.name or p.name == "Empty"):
+                continue
+            label = index_to_slot_label(idx)
+            safe_name = re.sub(r'[<>:"/\\|?*]+', "_", p.name or "Empty").strip()
+            fname = f"{label}-{safe_name}.prst"
+            fpath = base_dir / fname
+            p.to_prst(fpath)
+            sha = hashlib.sha256(fpath.read_bytes()).hexdigest()
+            exported.append({"slot": label, "name": p.name, "file": fname, "sha256": sha})
+
+    manifest = {
+        "snapshot_id": ts,
+        "range": f"{start_slot}..{end_slot}",
+        "count": len(exported),
+        "files": exported,
+    }
+    manifest_path = base_dir / "manifest.json"
+    manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+
+    zip_path_str = None
+    if create_zip:
+        zpath = base_dir.parent / f"{base_dir.name}.zip"
+        with zipfile.ZipFile(zpath, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            for item in exported:
+                zf.write(base_dir / item["file"], arcname=item["file"])
+            zf.write(manifest_path, arcname="manifest.json")
+        zip_path_str = str(zpath)
+
+    return {
+        "range": f"{start_slot}..{end_slot}",
+        "exported_count": len(exported),
+        "output_dir": str(base_dir),
+        "zip_path": zip_path_str,
+    }
+
+
+@mcp.tool()
+def ampero_reamp_level_preset(
+    slot: str,
+    ref_slot: str,
+    ref_scene: int = 0,
+    di_path: str = "",
+    lead_boost_db: float = 2.5,
+    max_peak_dbfs: float = -6.0,
+    backup_first: bool = True,
+) -> dict[str, Any]:
+    """Zero-strum WDM-KS USB Re-Amp LUFS auto-leveler using your real dry guitar DI.
+
+    IMPORTANT: Remind the user to mute their FRFR/monitors before calling this tool!
+
+    Args:
+        slot: Target preset slot to level-match (e.g. 'A35-3').
+        ref_slot: Untouched reference preset slot to anchor LUFS (e.g. 'A35-4').
+        ref_scene: 0-based scene index on ref_slot (default 0).
+        di_path: Path to 44.1 kHz dry guitar DI WAV (defaults to ~/.ampero2_mcp/user_reference_di.wav).
+        lead_boost_db: Extra dB boost for Lead/Solo scenes (default 2.5).
+        max_peak_dbfs: Hard digital peak ceiling in dBFS (default -6.0).
+        backup_first: Save pre-write .prst backup before modifying (default True).
+    """
+    import struct
+    import time
+
+    import numpy as np
+    import pyloudnorm as pyln
+    import sounddevice as sd
+    from scipy.io import wavfile
+
+    sr = 44100
+    di_file = Path(di_path) if di_path else (Path.home() / ".ampero2_mcp" / "user_reference_di.wav")
+    if not di_file.is_file():
+        raise FileNotFoundError(
+            f"Reference dry DI WAV not found at {di_file}. Record one first with: python scripts/record_di.py"
+        )
+
+    in_idx = out_idx = None
+    for i, d_info in enumerate(sd.query_devices()):
+        host = sd.query_hostapis(d_info["hostapi"])["name"]
+        if "ampero" in d_info["name"].lower() and "wdm-ks" in host.lower():
+            if d_info["max_input_channels"] >= 8 and in_idx is None:
+                in_idx = i
+            if d_info["max_output_channels"] >= 8 and out_idx is None:
+                out_idx = i
+    if in_idx is None or out_idx is None:
+        raise RuntimeError(f"WDM-KS 8-channel Ampero II audio devices not found (in={in_idx}, out={out_idx}).")
+
+    sr_in, raw_di = wavfile.read(str(di_file))
+    if sr_in != sr:
+        raise ValueError(f"Expected {sr} Hz WAV, got {sr_in} Hz")
+    di = raw_di.astype(np.float32)
+    if di.ndim > 1:
+        di = di[:, 0]
+    clip = di[: int(3.5 * sr)]
+    out8 = np.zeros((len(clip), 8), dtype=np.float32)
+    out8[:, 2] = clip
+    out8[:, 3] = clip
+
+    meter = pyln.Meter(sr)
+    db = get_alg_db()
+
+    def _measure(dev: AmperoDevice, p: Preset, sc: int) -> tuple[float, float]:
+        dev.set_scene(sc)
+        time.sleep(0.08)
+        orig_states = [p.get_slot_enabled(sc, s) for s in range(12)]
+        meas_states = list(orig_states)
+        for s in range(12):
+            if orig_states[s]:
+                spec = db.get(p.get_slot_alg(s))
+                if spec and spec.module == "DYN" and "gate" in spec.name.lower():
+                    meas_states[s] = False
+        if meas_states != orig_states:
+            dev.set_scene_states_live(sc, meas_states)
+            time.sleep(0.08)
+        rec = sd.playrec(out8, samplerate=sr, channels=8, device=(in_idx, out_idx), dtype="float32")
+        sd.wait()
+        if meas_states != orig_states:
+            dev.set_scene_states_live(sc, orig_states)
+            time.sleep(0.05)
+        wet = rec[int(0.2 * sr) :, :2]
+        pk = 20.0 * np.log10(max(float(np.max(np.abs(wet))), 1e-12))
+        lu = float(meter.integrated_loudness(wet))
+        return round(lu, 2), round(pk, 2)
+
+    with AmperoDevice() as dev:
+        # 1. Measure reference preset read-only
+        ref_idx = slot_label_to_index(ref_slot)
+        dev.select_preset(ref_idx)
+        time.sleep(0.30)
+        _, p_ref = dev.get_preset(ref_idx)
+        orig_in_ref = struct.unpack_from("<h", p_ref._tags[6], 0)[0]
+        dev.set_chain_io_live(0, 2)
+        try:
+            ref_lufs, ref_pk = _measure(dev, p_ref, ref_scene)
+        finally:
+            dev.set_chain_io_live(0, orig_in_ref)
+
+        # 2. Level target preset
+        idx = slot_label_to_index(slot)
+        backup_path = dev.backup_slot_to_file(idx, DEFAULT_BACKUP_DIR) if backup_first else None
+        dev.select_preset(idx)
+        time.sleep(0.30)
+        _, p = dev.get_preset(idx)
+        orig_in = struct.unpack_from("<h", p._tags[6], 0)[0]
+        modified = False
+        scene_results = []
+
+        dev.set_chain_io_live(0, 2)
+        try:
+            for sc in range(p.n_scenes):
+                sc_name = p.get_scene_name(sc)
+                is_lead = any(k in sc_name.lower() for k in ("solo", "lead", "ld"))
+                target = round(ref_lufs + (lead_boost_db if is_lead else 0.0), 2)
+                lu_before, pk_before = _measure(dev, p, sc)
+                if not np.isfinite(lu_before) or lu_before < -65.0:
+                    scene_results.append({"scene": sc, "name": sc_name, "skipped": True})
+                    continue
+
+                nam_s = None
+                for s in range(12):
+                    if p.get_slot_enabled(sc, s):
+                        spec = db.get(p.get_slot_alg(s))
+                        if spec and spec.module == "NAM":
+                            nam_s = s
+                            break
+
+                lu_cur, pk_cur = lu_before, pk_before
+                changes = []
+                for _ in range(3):
+                    delta = target - lu_cur
+                    if abs(delta) <= 0.65 or nam_s is None:
+                        break
+                    if delta > 0:
+                        headroom = max_peak_dbfs - pk_cur
+                        if headroom <= 0.4:
+                            break
+                        delta = min(delta, headroom)
+                    cur_out = p.get_slot_params(sc, nam_s)[1]
+                    new_out = max(-20.0, min(20.0, round((cur_out + delta) * 2.0) / 2.0))
+                    if abs(new_out - cur_out) < 0.5:
+                        break
+                    dev.set_scene(sc)
+                    dev.set_block_param_live(nam_s, 1, new_out)
+                    p.set_param_value(sc, nam_s, 1, new_out)
+                    changes.append(f"NAM Out {cur_out:+.1f}->{new_out:+.1f} dB")
+                    modified = True
+                    lu_cur, pk_cur = _measure(dev, p, sc)
+
+                scene_results.append(
+                    {
+                        "scene": sc,
+                        "name": sc_name,
+                        "target_lufs": target,
+                        "before_lufs": lu_before,
+                        "after_lufs": lu_cur,
+                        "peak_dbfs": pk_cur,
+                        "changes": changes,
+                    }
+                )
+        finally:
+            dev.set_chain_io_live(0, orig_in)
+
+        if modified:
+            dev.set_scene(0)
+            dev.save_preset_live(idx, p.name)
+
+        return {
+            "slot": index_to_slot_label(idx),
+            "name": p.name,
+            "ref_slot": ref_slot,
+            "ref_lufs": ref_lufs,
+            "saved": modified,
+            "backup_saved": backup_path,
+            "scenes": scene_results,
+        }
+
+
 # =============================================================================
 # TONE3000 Search & Download Tools
 # =============================================================================
