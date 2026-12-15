@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ampero2-forge"
+version = "0.1.0"
+description = "Open-source toolkit & MCP server for Hotone Ampero II pedalboards: live SysEx preset building, NAM A2 uploads, WDM-KS USB Re-Amp LUFS leveling, DSP telemetry, and SHA-256 backups."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = [
+    "mido>=1.3.0",
+    "python-rtmidi>=1.5.0",
+    "mcp>=1.2.0",
+    "httpx>=0.27.0",
+]
+
+[project.optional-dependencies]
+audio = [
+    "numpy>=1.26.0",
+    "scipy>=1.11.0",
+    "sounddevice>=0.4.6",
+    "pyloudnorm>=0.1.1",
+]
+dev = [
+    "pytest>=8.0.0",
+]
+
+[project.scripts]
+ampero2-mcp = "ampero2_mcp.server:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
