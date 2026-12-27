@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Minimalist Pedalboard / Stage Display Glyph (strictly inside 66dp safe zone: x=26..82, y=28..80) -->
+
+    <!-- Machined Stage Screen Frame -->
+    <path
+        android:fillColor="#16161A"
+        android:strokeColor="#3A3A44"
+        android:strokeWidth="2"
+        android:pathData="M29,31 L79,31 Q82,31 82,34 L82,56 Q82,59 79,59 L29,59 Q26,59 26,56 L26,34 Q26,31 29,31 Z" />
+
+    <!-- Active Signal Orange Left Accent Bar inside Screen -->
+    <path
+        android:fillColor="#FF5500"
+        android:pathData="M31,36 L34,36 L34,54 L31,54 Z" />
+
+    <!-- Active Patch Readout Bars (Primary + Secondary) -->
+    <path
+        android:fillColor="#F5F5F7"
+        android:pathData="M39,38 L74,38 L74,44 L39,44 Z" />
+    <path
+        android:fillColor="#7C7C88"
+        android:pathData="M39,48 L59,48 L59,52 L39,52 Z" />
+
+    <!-- Calibrated Online Status LED -->
+    <path
+        android:fillColor="#16C784"
+        android:pathData="M71.5,50 m-2.5,0 a2.5,2.5 0 1,1 5,0 a2.5,2.5 0 1,1 -5,0" />
+
+    <!-- 4 Hardware Footswitches (S1 Active in Signal Orange, S2-S4 Machined Aluminum) -->
+    <!-- Switch 1 (Active) -->
+    <path
+        android:fillColor="#FF5500"
+        android:pathData="M33,71 m-5.5,0 a5.5,5.5 0 1,1 11,0 a5.5,5.5 0 1,1 -11,0" />
+    <path
+        android:fillColor="#0B0B0C"
+        android:pathData="M33,71 m-2,0 a2,2 0 1,1 4,0 a2,2 0 1,1 -4,0" />
+
+    <!-- Switch 2 -->
+    <path
+        android:fillColor="#26262D"
+        android:strokeColor="#52525E"
+        android:strokeWidth="1.6"
+        android:pathData="M47,71 m-5,0 a5,5 0 1,1 10,0 a5,5 0 1,1 -10,0" />
+
+    <!-- Switch 3 -->
+    <path
+        android:fillColor="#26262D"
+        android:strokeColor="#52525E"
+        android:strokeWidth="1.6"
+        android:pathData="M61,71 m-5,0 a5,5 0 1,1 10,0 a5,5 0 1,1 -10,0" />
+
+    <!-- Switch 4 -->
+    <path
+        android:fillColor="#26262D"
+        android:strokeColor="#52525E"
+        android:strokeWidth="1.6"
+        android:pathData="M75,71 m-5,0 a5,5 0 1,1 10,0 a5,5 0 1,1 -10,0" />
+</vector>
