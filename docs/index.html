@@ -146,11 +146,11 @@
     }
 
     .hero-card.current {
-      border: 1.5px solid var(--cyan);
-      background: linear-gradient(180deg, rgba(0, 229, 255, 0.11), var(--panel));
-      box-shadow: 0 0 18px rgba(0, 229, 255, 0.14);
+      border: 2px solid var(--cyan);
+      background: linear-gradient(180deg, rgba(0, 229, 255, 0.13), var(--panel));
+      box-shadow: 0 0 22px rgba(0, 229, 255, 0.18);
       text-align: center;
-      padding: 12px 14px;
+      padding: 14px 14px 16px;
     }
 
     .hero-tag {
@@ -158,20 +158,19 @@
       letter-spacing: 0.12em;
       text-transform: uppercase;
       color: var(--muted);
-      margin-bottom: 4px;
+      margin-bottom: 3px;
     }
     .hero-card.neighbor .hero-tag { color: var(--amber); }
-    .hero-card.current .hero-tag { color: var(--cyan); }
 
     .hero-slot {
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 700;
       color: var(--amber);
     }
     .hero-card.current .hero-slot {
-      font-size: 18px;
+      font-size: clamp(16px, 4.2vw, 20px);
       color: var(--cyan);
-      letter-spacing: 0.08em;
+      letter-spacing: 0.12em;
     }
 
     .hero-name {
@@ -183,11 +182,14 @@
       margin-top: 2px;
     }
     .hero-card.current .hero-name {
-      font-size: clamp(20px, 4.5vw, 30px);
+      font-size: clamp(30px, 8.2vw, 46px);
+      line-height: 1.1;
       font-weight: 800;
       color: #FFFFFF;
-      letter-spacing: -0.01em;
-      margin-top: 3px;
+      letter-spacing: -0.02em;
+      margin-top: 4px;
+      white-space: normal;
+      word-break: break-word;
     }
 
     /* Scenes Row */
@@ -359,16 +361,22 @@
 
     /* Mobile Portrait Optimization (Pixel 10) */
     @media (max-width: 640px) {
+      .app { gap: 6px; padding-left: 8px; padding-right: 8px; }
+      .topbar { padding: 6px 10px; }
+      .status-group { font-size: 11px; }
       .hero {
         grid-template-columns: 1fr 1fr;
         grid-template-areas:
           "cur cur"
           "prev next";
+        gap: 6px;
       }
-      .hero-card.current { grid-area: cur; }
-      .hero-card.prev { grid-area: prev; }
-      .hero-card.next { grid-area: next; }
-      .hero-card.next { text-align: right; }
+      .hero-card.current { grid-area: cur; padding: 14px 10px 16px; }
+      .hero-card.prev { grid-area: prev; padding: 8px 10px; }
+      .hero-card.next { grid-area: next; padding: 8px 10px; text-align: right; }
+      .scene-btn { padding: 8px 4px; }
+      .scene-name { font-size: 12px; }
+      .patch-row { padding: 9px 10px; }
     }
   </style>
 </head>
@@ -394,7 +402,6 @@
       </div>
 
       <div id="cardCur" class="hero-card current">
-        <div class="hero-tag">ACTIVE PATCH</div>
         <div id="curSlot" class="hero-slot">---</div>
         <div id="curName" class="hero-name">CONNECT AMPERO II</div>
       </div>
@@ -411,11 +418,6 @@
       <div class="scene-btn"><span class="scene-num">S2</span><span class="scene-name">---</span></div>
       <div class="scene-btn"><span class="scene-num">S3</span><span class="scene-name">---</span></div>
       <div class="scene-btn"><span class="scene-num">S4</span><span class="scene-name">---</span></div>
-    </section>
-
-    <section id="chainPanel" class="chain-panel">
-      <span class="chain-label">CHAIN //</span>
-      <span class="fx-chip"><span class="dot"></span>Plug Ampero II via USB-C to sync live effects</span>
     </section>
 
     <main id="patchList" class="list-wrap"></main>
@@ -533,18 +535,6 @@
         el.innerHTML = `<span class="scene-num">S${sc.index + 1}</span><span class="scene-name">${escapeHtml(sc.name)}</span>`;
         el.onclick = () => jumpToScene(sc.index);
         scenesRow.appendChild(el);
-      }
-
-      // Render Signal Chain Chips
-      const chainPanel = $("chainPanel");
-      const blocks = state.detail?.blocks || [];
-      const activeScene = scenes[state.currentSceneIdx];
-      if (blocks.length > 0) {
-        chainPanel.innerHTML = `<span class="chain-label">CHAIN //</span>` + blocks.map((b) => {
-          const isOn = activeScene?.enabled ? activeScene.enabled[b.slot] : true;
-          const isNam = b.module === "NAM";
-          return `<span class="fx-chip${isOn ? " on" : ""}${isNam ? " nam" : ""}"><span class="dot"></span>${escapeHtml(b.label)}</span>`;
-        }).join("");
       }
 
       // Render Scrollable Patch List
