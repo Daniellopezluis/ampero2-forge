@@ -104,14 +104,14 @@ object AmperoProtocol {
     }
 
     /** Parse 0x01080000 preset list: u16 order[300] (600 B) + char name[300][17] (5100 B). */
-    fun decodePresetList(payload: ByteArray): List<PresetEntry> {
+    fun decodePresetList(payload: ByteArray, slotsPerBank: Int = 4): List<PresetEntry> {
         val nameOffset = 600
         val out = ArrayList<PresetEntry>(300)
         for (idx in 0 until 300) {
             val start = nameOffset + idx * 17
             if (start + 17 > payload.size) break
             val name = decodeCStr(payload, start, 17).ifEmpty { "Empty" }
-            out.add(PresetEntry(index = idx, slot = indexToSlotLabel(idx), name = name))
+            out.add(PresetEntry(index = idx, slot = indexToSlotLabel(idx, slotsPerBank), name = name))
         }
         return out
     }

@@ -435,6 +435,12 @@ export class AmperoWebMIDI {
         }
       }
 
+      // Current preset + scene + live detail first (to auto-detect Stomp=3 / Ampero II=4 / Stage=5 slots/bank)
+      await this.refreshCurrentState();
+      const nSc = this.currentPresetDetail?.nScenes;
+      const slotsPerBank = (nSc >= 3 && nSc <= 5) ? nSc : 4;
+      const modelLabel = slotsPerBank === 3 ? "AMPERO II STOMP" : slotsPerBank === 5 ? "AMPERO II STAGE" : "AMPERO II";
+
       // Full preset list: u16 order[300] (600 B), char name[300][17] (5100 B)
       const listP = await this._request(CMD.PRESET_LIST, new Uint8Array(0), CMD.PRESET_LIST, 0x11, 5000);
       this.presets = [];
@@ -442,13 +448,10 @@ export class AmperoWebMIDI {
       const MAX_PRESETS = 300;
       for (let idx = 0; idx < MAX_PRESETS && NAME_OFFSET + (idx + 1) * 17 <= listP.length; idx++) {
         const name = decodeCStr(listP.subarray(NAME_OFFSET + idx * 17, NAME_OFFSET + (idx + 1) * 17));
-        this.presets.push({ index: idx, slot: indexToSlotLabel(idx, 4), name: name || "Empty" });
+        this.presets.push({ index: idx, slot: indexToSlotLabel(idx, slotsPerBank), name: name || "Empty" });
       }
 
-      // Current preset + scene + live detail
-      await this.refreshCurrentState();
-
-      this.cb.onStatus?.("online", `ONLINE // AMPERO II ${this.firmware || "USB"}`);
+      this.cb.onStatus?.("online", `ONLINE // ${modelLabel} ${this.firmware || "USB"}`);
       this.cb.onSync?.(this.getSnapshot());
       this._startPolling();
       return true;

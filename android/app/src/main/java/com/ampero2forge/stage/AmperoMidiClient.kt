@@ -218,9 +218,6 @@ class AmperoMidiClient(context: Context) {
             }.getOrNull()
             val fw = fwBytes?.let { AmperoProtocol.decodeCStr(it) }.orEmpty()
 
-            val listBytes = requestCmd(AmperoProtocol.CMD_PRESET_LIST, ByteArray(0), AmperoProtocol.CMD_PRESET_LIST, 0x11, 5000)
-            val presets = AmperoProtocol.decodePresetList(listBytes)
-
             val curPresetBytes = requestCmd(AmperoProtocol.CMD_CURRENT_PRESET, ByteArray(0), AmperoProtocol.CMD_CURRENT_PRESET, 0x11, 2500)
             val curIdx = AmperoProtocol.readU32le(curPresetBytes, 0)
 
@@ -228,11 +225,20 @@ class AmperoMidiClient(context: Context) {
             val curSc = if (curSceneBytes.isNotEmpty()) curSceneBytes[0].toInt() and 0xFF else 0
 
             val detail = fetchPresetDetail(curIdx)
+            val slotsPerBank = detail?.nScenes?.takeIf { it in 3..5 } ?: 4
+            val modelLabel = when (slotsPerBank) {
+                3 -> "AMPERO II STOMP"
+                5 -> "AMPERO II STAGE"
+                else -> "AMPERO II"
+            }
+
+            val listBytes = requestCmd(AmperoProtocol.CMD_PRESET_LIST, ByteArray(0), AmperoProtocol.CMD_PRESET_LIST, 0x11, 5000)
+            val presets = AmperoProtocol.decodePresetList(listBytes, slotsPerBank)
 
             _state.update {
                 it.copy(
                     level = ConnectionLevel.ONLINE,
-                    statusText = if (fw.isNotEmpty()) "ONLINE // AMPERO II $fw" else "ONLINE // AMPERO II",
+                    statusText = if (fw.isNotEmpty()) "ONLINE // $modelLabel $fw" else "ONLINE // $modelLabel",
                     firmware = fw,
                     presets = presets,
                     currentPresetIdx = curIdx,

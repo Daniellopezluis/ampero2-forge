@@ -440,7 +440,7 @@
     function getVisiblePresets() {
       const list = state.presets || [];
       return list.filter(
-        (p) => (p.index >= 128 && p.name && p.name !== "Empty") || p.index === state.currentPresetIdx
+        (p) => (p.name && p.name !== "Empty") || p.index === state.currentPresetIdx
       );
     }
 

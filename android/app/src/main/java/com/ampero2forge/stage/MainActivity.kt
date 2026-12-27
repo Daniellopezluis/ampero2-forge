@@ -107,8 +107,7 @@ fun StageDeckScreen(
 
     val visiblePresets = remember(state.presets, state.currentPresetIdx) {
         state.presets.filter {
-            (it.index >= 128 && it.name.isNotBlank() && it.name != "Empty") ||
-                it.index == state.currentPresetIdx
+            (it.name.isNotBlank() && it.name != "Empty") || it.index == state.currentPresetIdx
         }
     }
 
