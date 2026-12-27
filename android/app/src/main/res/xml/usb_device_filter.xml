@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- USB Audio / MIDI Streaming Interface (Class 1 = Audio, Subclass 3 = MIDI Streaming) -->
+    <usb-device class="1" subclass="3" />
+</resources>

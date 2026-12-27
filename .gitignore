@@ -19,3 +19,8 @@ _snapshots/
 spotify_profile.json
 user_reference_di.wav
 ROADMAP.md
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.apk
