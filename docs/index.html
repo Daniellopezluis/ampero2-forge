@@ -309,14 +309,14 @@
 
     .patch-row {
       display: grid;
-      grid-template-columns: 74px 1fr auto;
+      grid-template-columns: 82px 1fr auto;
       align-items: center;
       gap: 10px;
-      padding: 10px 12px;
-      border-radius: 7px;
+      padding: 15px 14px;
+      border-radius: 9px;
       border: 1px solid transparent;
       cursor: pointer;
-      margin-bottom: 4px;
+      margin-bottom: 6px;
     }
     .patch-row:hover { background: rgba(255, 255, 255, 0.025); }
     .patch-row.empty { opacity: 0.35; }
@@ -324,7 +324,7 @@
     .patch-row.is-current {
       background: var(--cyan-dim);
       border-color: var(--cyan);
-      box-shadow: inset 3px 0 0 var(--cyan);
+      box-shadow: inset 4px 0 0 var(--cyan);
     }
     .patch-row.is-prev, .patch-row.is-next {
       background: var(--amber-dim);
@@ -332,7 +332,7 @@
     }
 
     .p-slot {
-      font-size: 13px;
+      font-size: 16px;
       font-weight: 700;
       color: var(--muted);
     }
@@ -340,8 +340,8 @@
     .patch-row.is-prev .p-slot, .patch-row.is-next .p-slot { color: var(--amber); }
 
     .p-name {
-      font-size: 15px;
-      font-weight: 600;
+      font-size: clamp(19px, 5vw, 24px);
+      font-weight: 700;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -376,7 +376,9 @@
       .hero-card.next { grid-area: next; padding: 8px 10px; text-align: right; }
       .scene-btn { padding: 8px 4px; }
       .scene-name { font-size: 12px; }
-      .patch-row { padding: 9px 10px; }
+      .patch-row { grid-template-columns: 70px 1fr; padding: 15px 12px; margin-bottom: 6px; }
+      .p-slot { font-size: 15px; }
+      .p-badge { display: none; }
     }
   </style>
 </head>

@@ -1,4 +1,4 @@
-const CACHE_NAME = "ampero2-stage-v3";
+const CACHE_NAME = "ampero2-stage-v4";
 const ASSETS = ["./", "./index.html", "./ampero-webmidi.js", "./manifest.json", "./icon.svg"];
 
 self.addEventListener("install", (e) => {
