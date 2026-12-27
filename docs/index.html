@@ -3,425 +3,380 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#0A0D10" />
-  <title>AMPERO II // STAGE MONITOR</title>
+  <meta name="theme-color" content="#0B0B0C" />
+  <title>AMPERO II // STAGE</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
   <style>
+    /* Dieter Rams / Swiss Grid / Industrial Audio Hardware Aesthetic */
     :root {
-      --bg: #080B0E;
-      --panel: #0F141A;
-      --panel-2: #141B23;
-      --border: #1F2B38;
-      --border-hi: #2E4257;
-      --text: #E6EDF3;
-      --muted: #7D8B99;
-      --cyan: #00E5FF;
-      --cyan-dim: rgba(0, 229, 255, 0.12);
-      --green: #22E584;
-      --green-dim: rgba(34, 229, 132, 0.14);
-      --amber: #FFB020;
-      --amber-dim: rgba(255, 176, 32, 0.12);
-      --red: #FF4D5E;
-      --mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --bg: #0B0B0C;
+      --surface: #121214;
+      --surface-hi: #1A1A1E;
+      --line: #242429;
+      --line-hi: #34343B;
+      --ink: #F5F5F7;
+      --ink-dim: #A1A1AA;
+      --ink-muted: #64646D;
+      --accent: #FF5500;          /* Calibrated hardware signal orange */
+      --accent-soft: rgba(255, 85, 0, 0.14);
+      --led-ok: #16C784;
+      --led-warn: #F59E0B;
+      --led-err: #EF4444;
+      --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     }
 
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
 
     html, body {
       margin: 0;
       padding: 0;
       height: 100%;
       background: var(--bg);
-      color: var(--text);
-      font-family: var(--mono);
+      color: var(--ink);
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
       overflow: hidden;
       user-select: none;
     }
 
-    /* Subtle terminal grid texture */
-    body::before {
-      content: "";
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      background-image: linear-gradient(rgba(0, 229, 255, 0.025) 1px, transparent 1px),
-                        linear-gradient(90deg, rgba(0, 229, 255, 0.025) 1px, transparent 1px);
-      background-size: 28px 28px;
-      z-index: 0;
-    }
-
-    .app {
-      position: relative;
-      z-index: 1;
+    .deck {
       display: flex;
       flex-direction: column;
       height: 100dvh;
-      max-width: 1100px;
+      max-width: 960px;
       margin: 0 auto;
-      padding: env(safe-area-inset-top, 8px) 10px env(safe-area-inset-bottom, 8px);
-      gap: 8px;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      border-left: 1px solid var(--line);
+      border-right: 1px solid var(--line);
+      background: var(--bg);
     }
 
-    /* Top Status Bar */
-    .topbar {
+    @media (max-width: 960px) {
+      .deck { border-left: none; border-right: none; }
+    }
+
+    /* 1. Top Hardware Header Rail */
+    .rail-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px 14px;
+      gap: 12px;
+      padding: 13px 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--line);
       flex-shrink: 0;
     }
 
-    .status-group {
+    .hw-status {
       display: flex;
       align-items: center;
-      gap: 9px;
-      font-size: 13px;
-      letter-spacing: 0.06em;
-      font-weight: 700;
+      gap: 10px;
       min-width: 0;
     }
-    #statusText {
+
+    .led {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--led-warn);
+      box-shadow: 0 0 8px rgba(245, 158, 11, 0.55);
+      flex-shrink: 0;
+    }
+    .led.online {
+      background: var(--led-ok);
+      box-shadow: 0 0 8px rgba(22, 199, 132, 0.6);
+    }
+    .led.error {
+      background: var(--led-err);
+      box-shadow: 0 0 8px rgba(239, 68, 68, 0.6);
+    }
+
+    .status-label {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-dim);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
 
-    .led {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      background: var(--amber);
-      box-shadow: 0 0 8px var(--amber);
-      flex-shrink: 0;
-    }
-    .led.online { background: var(--green); box-shadow: 0 0 10px var(--green); }
-    .led.error { background: var(--red); box-shadow: 0 0 10px var(--red); }
-
-    .controls {
+    .rail-actions {
       display: flex;
       align-items: center;
       gap: 8px;
       flex-shrink: 0;
     }
 
-    .btn {
-      background: var(--panel-2);
-      color: var(--text);
-      border: 1px solid var(--border-hi);
-      border-radius: 7px;
-      padding: 8px 12px;
+    .hw-btn {
+      height: 36px;
+      padding: 0 12px;
+      background: var(--surface-hi);
+      color: var(--ink);
+      border: 1px solid var(--line-hi);
+      border-radius: 3px;
       font-family: var(--mono);
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.05em;
-      cursor: pointer;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 6px;
+      cursor: pointer;
+      transition: background 0.1s, border-color 0.1s, color 0.1s;
     }
-    .btn:active { transform: scale(0.96); }
-    .btn.icon-btn {
-      padding: 8px 11px;
-      min-width: 40px;
-    }
-    .btn.locked {
-      border-color: var(--amber);
-      color: var(--amber);
-      background: var(--amber-dim);
-      box-shadow: 0 0 12px rgba(255, 176, 32, 0.22);
+    .hw-btn:active { background: #26262C; }
+
+    .hw-btn.icon-only {
+      width: 40px;
+      padding: 0;
     }
 
-    .app.is-locked .hero-card,
-    .app.is-locked .scene-btn,
-    .app.is-locked .patch-row {
-      cursor: default;
-    }
-    .app.is-locked .hero-card:active,
-    .app.is-locked .scene-btn:active {
-      transform: none;
+    .hw-btn.locked {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #0B0B0C;
     }
 
-    /* Hero Stage Display: PREV | CURRENT | NEXT */
-    .hero {
-      display: grid;
-      grid-template-columns: 1fr 1.6fr 1fr;
-      gap: 8px;
+    /* 2. Primary Stage Readout (Swiss Asymmetrical Module) */
+    .stage-readout {
+      background: var(--bg);
+      border-bottom: 1px solid var(--line);
       flex-shrink: 0;
     }
 
-    .hero-card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 12px;
+    .active-module {
+      padding: 20px 18px 18px;
+      border-left: 4px solid var(--accent);
       display: flex;
       flex-direction: column;
-      justify-content: center;
-      cursor: pointer;
-      transition: border-color 0.12s, background 0.12s;
-      min-width: 0;
-    }
-    .hero-card:active { transform: scale(0.985); }
-
-    .hero-card.neighbor {
-      border-color: rgba(255, 176, 32, 0.35);
-      background: linear-gradient(180deg, rgba(255, 176, 32, 0.06), var(--panel));
+      gap: 6px;
     }
 
-    .hero-card.current {
-      border: 2px solid var(--cyan);
-      background: linear-gradient(180deg, rgba(0, 229, 255, 0.13), var(--panel));
-      box-shadow: 0 0 22px rgba(0, 229, 255, 0.18);
-      text-align: center;
-      padding: 14px 14px 16px;
-    }
-
-    .hero-tag {
-      font-size: 10px;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      color: var(--muted);
-      margin-bottom: 3px;
-    }
-    .hero-card.neighbor .hero-tag { color: var(--amber); }
-
-    .hero-slot {
-      font-size: 12px;
+    .active-slot {
+      font-family: var(--mono);
+      font-size: 15px;
       font-weight: 700;
-      color: var(--amber);
-    }
-    .hero-card.current .hero-slot {
-      font-size: clamp(16px, 4.2vw, 20px);
-      color: var(--cyan);
-      letter-spacing: 0.12em;
+      letter-spacing: 0.14em;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
     }
 
-    .hero-name {
-      font-size: 13px;
-      font-weight: 600;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      margin-top: 2px;
-    }
-    .hero-card.current .hero-name {
-      font-size: clamp(30px, 8.2vw, 46px);
-      line-height: 1.1;
+    .active-name {
+      font-size: clamp(34px, 9.2vw, 52px);
       font-weight: 800;
-      color: #FFFFFF;
-      letter-spacing: -0.02em;
-      margin-top: 4px;
-      white-space: normal;
+      line-height: 1.04;
+      letter-spacing: -0.03em;
+      color: var(--ink);
       word-break: break-word;
     }
 
-    /* Scenes Row */
-    .scenes {
+    /* Prev / Next Hardware Split Rail */
+    .nav-rail {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border-top: 1px solid var(--line);
+      background: var(--surface);
+    }
+
+    .nav-cell {
+      padding: 11px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      cursor: pointer;
+      min-width: 0;
+      transition: background 0.1s;
+    }
+    .nav-cell:first-child { border-right: 1px solid var(--line); }
+    .nav-cell.next { text-align: right; }
+    .nav-cell:active { background: var(--surface-hi); }
+
+    .nav-meta {
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      color: var(--ink-muted);
+      text-transform: uppercase;
+    }
+    .nav-meta .slot-ref {
+      color: var(--ink-dim);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .nav-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--ink-dim);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* 3. Tactile Scene Keycap Strip (S1-S4) */
+    .scene-strip {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      gap: 6px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--line);
       flex-shrink: 0;
     }
 
-    .scene-btn {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 9px 6px;
-      text-align: center;
-      cursor: pointer;
+    .scene-key {
+      position: relative;
+      padding: 12px 6px 11px;
+      border-right: 1px solid var(--line);
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 3px;
+      gap: 4px;
+      cursor: pointer;
+      transition: background 0.1s;
     }
-    .scene-btn:active { transform: scale(0.97); }
-    .scene-btn.active {
-      border-color: var(--green);
-      background: var(--green-dim);
-      box-shadow: 0 0 14px rgba(34, 229, 132, 0.18);
+    .scene-key:last-child { border-right: none; }
+    .scene-key:active { background: var(--surface-hi); }
+
+    /* Top LED indicator bar */
+    .scene-key::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: transparent;
     }
-    .scene-num {
+    .scene-key.active {
+      background: var(--accent-soft);
+    }
+    .scene-key.active::before {
+      background: var(--accent);
+    }
+
+    .scene-idx {
+      font-family: var(--mono);
       font-size: 10px;
-      color: var(--muted);
-      letter-spacing: 0.1em;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: var(--ink-muted);
     }
-    .scene-btn.active .scene-num { color: var(--green); font-weight: 700; }
-    .scene-name {
+    .scene-key.active .scene-idx {
+      color: var(--accent);
+    }
+
+    .scene-label {
       font-size: 13px;
       font-weight: 700;
-      color: var(--text);
+      color: var(--ink-dim);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
       max-width: 100%;
     }
-    .scene-btn.active .scene-name { color: #FFFFFF; }
-
-    /* Live Effects Chain Strip */
-    .chain-panel {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 7px 10px;
-      flex-shrink: 0;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      overflow-x: auto;
-      scrollbar-width: none;
-    }
-    .chain-panel::-webkit-scrollbar { display: none; }
-
-    .chain-label {
-      font-size: 10px;
-      color: var(--muted);
-      letter-spacing: 0.1em;
-      margin-right: 4px;
-      flex-shrink: 0;
+    .scene-key.active .scene-label {
+      color: var(--ink);
     }
 
-    .fx-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      padding: 4px 8px;
-      border-radius: 5px;
-      font-size: 11px;
-      font-weight: 600;
-      border: 1px solid var(--border);
-      background: #0B0F14;
-      color: var(--muted);
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
-    .fx-chip .dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: #334155;
-    }
-    .fx-chip.on {
-      border-color: rgba(0, 229, 255, 0.45);
-      color: var(--text);
-      background: rgba(0, 229, 255, 0.08);
-    }
-    .fx-chip.on .dot {
-      background: var(--cyan);
-      box-shadow: 0 0 6px var(--cyan);
-    }
-    .fx-chip.nam.on {
-      border-color: rgba(34, 229, 132, 0.55);
-      background: rgba(34, 229, 132, 0.10);
-    }
-    .fx-chip.nam.on .dot {
-      background: var(--green);
-      box-shadow: 0 0 6px var(--green);
-    }
-
-    /* Scrollable Patch List */
-    .list-wrap {
+    /* 4. Glanceable Swiss Patch List (Fewer, larger rows) */
+    .patch-list {
       flex: 1;
       min-height: 0;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 10px;
       overflow-y: auto;
-      padding: 6px;
+      background: var(--bg);
+      -webkit-overflow-scrolling: touch;
     }
 
     .patch-row {
       display: grid;
-      grid-template-columns: 82px 1fr auto;
+      grid-template-columns: 78px 1fr;
       align-items: center;
-      gap: 10px;
-      padding: 15px 14px;
-      border-radius: 9px;
-      border: 1px solid transparent;
+      gap: 12px;
+      padding: 18px 16px;
+      border-bottom: 1px solid var(--line);
+      border-left: 4px solid transparent;
       cursor: pointer;
-      margin-bottom: 6px;
+      transition: background 0.1s;
     }
-    .patch-row:hover { background: rgba(255, 255, 255, 0.025); }
-    .patch-row.empty { opacity: 0.35; }
+    .patch-row:active { background: var(--surface); }
 
     .patch-row.is-current {
-      background: var(--cyan-dim);
-      border-color: var(--cyan);
-      box-shadow: inset 4px 0 0 var(--cyan);
+      background: var(--surface-hi);
+      border-left-color: var(--accent);
     }
-    .patch-row.is-prev, .patch-row.is-next {
-      background: var(--amber-dim);
-      border-color: rgba(255, 176, 32, 0.45);
+    .patch-row.is-neighbor {
+      background: var(--surface);
+      border-left-color: var(--line-hi);
     }
 
-    .p-slot {
-      font-size: 16px;
+    .row-slot {
+      font-family: var(--mono);
+      font-size: 15px;
       font-weight: 700;
-      color: var(--muted);
+      letter-spacing: 0.06em;
+      color: var(--ink-muted);
+      font-variant-numeric: tabular-nums;
     }
-    .patch-row.is-current .p-slot { color: var(--cyan); }
-    .patch-row.is-prev .p-slot, .patch-row.is-next .p-slot { color: var(--amber); }
+    .patch-row.is-current .row-slot { color: var(--accent); }
+    .patch-row.is-neighbor .row-slot { color: var(--ink-dim); }
 
-    .p-name {
-      font-size: clamp(19px, 5vw, 24px);
+    .row-name {
+      font-size: clamp(21px, 5.6vw, 26px);
       font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--ink-dim);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    .patch-row.is-current .p-name { color: #FFFFFF; font-weight: 800; }
-
-    .p-badge {
-      font-size: 10px;
-      font-weight: 700;
-      letter-spacing: 0.1em;
-      padding: 3px 7px;
-      border-radius: 4px;
-      border: 1px solid transparent;
+    .patch-row.is-current .row-name {
+      color: var(--ink);
+      font-weight: 800;
     }
-    .p-badge.cur { color: var(--cyan); border-color: var(--cyan); background: rgba(0, 229, 255, 0.12); }
-    .p-badge.adj { color: var(--amber); border-color: var(--amber); background: rgba(255, 176, 32, 0.10); }
+    .patch-row.is-neighbor .row-name {
+      color: #D4D4D8;
+    }
 
-    /* Mobile Portrait Optimization (Pixel 10) */
-    @media (max-width: 640px) {
-      .app { gap: 6px; padding-left: 8px; padding-right: 8px; }
-      .topbar { padding: 10px 12px; }
-      .status-group { font-size: 12px; }
-      .hero {
-        grid-template-columns: 1fr 1fr;
-        grid-template-areas:
-          "cur cur"
-          "prev next";
-        gap: 6px;
-      }
-      .hero-card.current { grid-area: cur; padding: 14px 10px 16px; }
-      .hero-card.prev { grid-area: prev; padding: 8px 10px; }
-      .hero-card.next { grid-area: next; padding: 8px 10px; text-align: right; }
-      .scene-btn { padding: 8px 4px; }
-      .scene-name { font-size: 12px; }
-      .patch-row { grid-template-columns: 70px 1fr; padding: 15px 12px; margin-bottom: 6px; }
-      .p-slot { font-size: 15px; }
-      .p-badge { display: none; }
+    /* Lock mode disables tactile affordances */
+    .deck.is-locked .nav-cell,
+    .deck.is-locked .scene-key,
+    .deck.is-locked .patch-row {
+      cursor: default;
+    }
+    .deck.is-locked .nav-cell:active,
+    .deck.is-locked .scene-key:active,
+    .deck.is-locked .patch-row:active {
+      background: inherit;
     }
   </style>
 </head>
 <body>
-  <div id="app" class="app">
-    <header class="topbar">
-      <div class="status-group">
+  <div id="deck" class="deck">
+    <header class="rail-top">
+      <div class="hw-status">
         <span id="led" class="led"></span>
-        <span id="statusText">INIT // REQUESTING USB-MIDI...</span>
+        <span id="statusText" class="status-label">WAITING FOR USB-C</span>
       </div>
-      <div class="controls">
-        <button id="btnConnect" class="btn">RECONNECT</button>
-        <button id="btnLock" class="btn icon-btn" title="Lock UI (read-only stage visualizer)" aria-label="Lock UI">
-          <svg id="lockIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <div class="rail-actions">
+        <button id="btnConnect" class="hw-btn" title="Reconnect USB-MIDI">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+          </svg>
+          SYNC
+        </button>
+        <button id="btnLock" class="hw-btn icon-only" title="Lock screen (visualizer only)" aria-label="Lock UI">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
             <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
             <path id="lockShackle" d="M7 11V7a5 5 0 0 1 9.9-1"></path>
           </svg>
@@ -429,33 +384,32 @@
       </div>
     </header>
 
-    <section class="hero">
-      <div id="cardPrev" class="hero-card neighbor prev">
-        <div class="hero-tag">← PREV [B]</div>
-        <div id="prevSlot" class="hero-slot">---</div>
-        <div id="prevName" class="hero-name">---</div>
+    <section class="stage-readout">
+      <div class="active-module">
+        <div id="curSlot" class="active-slot">---</div>
+        <div id="curName" class="active-name">Connect Ampero II</div>
       </div>
 
-      <div id="cardCur" class="hero-card current">
-        <div id="curSlot" class="hero-slot">---</div>
-        <div id="curName" class="hero-name">CONNECT AMPERO II</div>
-      </div>
-
-      <div id="cardNext" class="hero-card neighbor next">
-        <div class="hero-tag">NEXT [A] →</div>
-        <div id="nextSlot" class="hero-slot">---</div>
-        <div id="nextName" class="hero-name">---</div>
+      <div class="nav-rail">
+        <div id="cardPrev" class="nav-cell prev">
+          <div class="nav-meta">← B &nbsp;<span id="prevSlot" class="slot-ref">---</span></div>
+          <div id="prevName" class="nav-title">---</div>
+        </div>
+        <div id="cardNext" class="nav-cell next">
+          <div class="nav-meta"><span id="nextSlot" class="slot-ref">---</span>&nbsp; A →</div>
+          <div id="nextName" class="nav-title">---</div>
+        </div>
       </div>
     </section>
 
-    <section id="scenesRow" class="scenes">
-      <div class="scene-btn"><span class="scene-num">S1</span><span class="scene-name">---</span></div>
-      <div class="scene-btn"><span class="scene-num">S2</span><span class="scene-name">---</span></div>
-      <div class="scene-btn"><span class="scene-num">S3</span><span class="scene-name">---</span></div>
-      <div class="scene-btn"><span class="scene-num">S4</span><span class="scene-name">---</span></div>
+    <section id="scenesRow" class="scene-strip">
+      <div class="scene-key"><span class="scene-idx">01</span><span class="scene-label">---</span></div>
+      <div class="scene-key"><span class="scene-idx">02</span><span class="scene-label">---</span></div>
+      <div class="scene-key"><span class="scene-idx">03</span><span class="scene-label">---</span></div>
+      <div class="scene-key"><span class="scene-idx">04</span><span class="scene-label">---</span></div>
     </section>
 
-    <main id="patchList" class="list-wrap"></main>
+    <main id="patchList" class="patch-list"></main>
   </div>
 
   <script type="module">
@@ -498,17 +452,17 @@
       const next = curPos >= 0 && curPos < visible.length - 1 ? visible[curPos + 1] : null;
 
       $("curSlot").textContent = cur ? cur.slot : "---";
-      $("curName").textContent = cur ? cur.name : "NO PRESET";
+      $("curName").textContent = cur ? cur.name : "No Preset";
 
       $("prevSlot").textContent = prev ? prev.slot : "---";
-      $("prevName").textContent = prev ? prev.name : "START OF LIST";
+      $("prevName").textContent = prev ? prev.name : "—";
       $("cardPrev").onclick = () => prev && jumpToPreset(prev.index);
 
       $("nextSlot").textContent = next ? next.slot : "---";
-      $("nextName").textContent = next ? next.name : "END OF LIST";
+      $("nextName").textContent = next ? next.name : "—";
       $("cardNext").onclick = () => next && jumpToPreset(next.index);
 
-      // Render Scenes
+      // Render Tactile Scenes
       const scenesRow = $("scenesRow");
       const scenes = state.detail?.scenes || [
         { index: 0, name: "Scene 1" }, { index: 1, name: "Scene 2" },
@@ -518,33 +472,23 @@
       scenesRow.innerHTML = "";
       for (const sc of scenes) {
         const el = document.createElement("div");
-        el.className = "scene-btn" + (sc.index === state.currentSceneIdx ? " active" : "");
-        el.innerHTML = `<span class="scene-num">S${sc.index + 1}</span><span class="scene-name">${escapeHtml(sc.name)}</span>`;
+        el.className = "scene-key" + (sc.index === state.currentSceneIdx ? " active" : "");
+        el.innerHTML = `<span class="scene-idx">0${sc.index + 1}</span><span class="scene-label">${escapeHtml(sc.name)}</span>`;
         el.onclick = () => jumpToScene(sc.index);
         scenesRow.appendChild(el);
       }
 
-      // Render Scrollable Patch List
+      // Render Glanceable Patch List
       const listEl = $("patchList");
       listEl.innerHTML = "";
       for (const p of visible) {
         const isCur = p.index === state.currentPresetIdx;
-        const isPrev = prev && p.index === prev.index;
-        const isNext = next && p.index === next.index;
+        const isNeighbor = (prev && p.index === prev.index) || (next && p.index === next.index);
         const row = document.createElement("div");
         row.className = "patch-row"
-          + (p.name === "Empty" ? " empty" : "")
           + (isCur ? " is-current" : "")
-          + (isPrev ? " is-prev" : "")
-          + (isNext ? " is-next" : "");
-        const badge = isCur
-          ? `<span class="p-badge cur">ACTIVE</span>`
-          : isPrev
-          ? `<span class="p-badge adj">← PREV</span>`
-          : isNext
-          ? `<span class="p-badge adj">NEXT →</span>`
-          : "";
-        row.innerHTML = `<span class="p-slot">${p.slot}</span><span class="p-name">${escapeHtml(p.name)}</span>${badge}`;
+          + (!isCur && isNeighbor ? " is-neighbor" : "");
+        row.innerHTML = `<span class="row-slot">${p.slot}</span><span class="row-name">${escapeHtml(p.name)}</span>`;
         row.onclick = () => jumpToPreset(p.index);
         listEl.appendChild(row);
         if (isCur) {
@@ -567,19 +511,15 @@
       return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     }
 
-    // Controls
-    $("btnConnect").onclick = () => {
-      client.reconnect();
-    };
+    $("btnConnect").onclick = () => client.reconnect();
 
     $("btnLock").onclick = () => {
       isLocked = !isLocked;
       $("btnLock").classList.toggle("locked", isLocked);
-      $("app").classList.toggle("is-locked", isLocked);
+      $("deck").classList.toggle("is-locked", isLocked);
       $("lockShackle").setAttribute("d", isLocked ? "M7 11V7a5 5 0 0 1 10 0v4" : "M7 11V7a5 5 0 0 1 9.9-1");
     };
 
-    // Keep screen awake on Pixel 10 during live playing
     async function requestWakeLock() {
       try {
         if ("wakeLock" in navigator) await navigator.wakeLock.request("screen");
@@ -589,7 +529,6 @@
       if (document.visibilityState === "visible") requestWakeLock();
     });
 
-    // Register offline PWA service worker & auto-connect on launch
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("./sw.js").catch(() => {});
     }
