@@ -432,11 +432,13 @@ export class AmperoWebMIDI {
         }
       }
 
-      // Full preset list
-      const listP = await this._request(CMD.PRESET_LIST, new Uint8Array(0), CMD.PRESET_LIST, 0x11, 4000);
+      // Full preset list: u16 order[300] (600 B), char name[300][17] (5100 B)
+      const listP = await this._request(CMD.PRESET_LIST, new Uint8Array(0), CMD.PRESET_LIST, 0x11, 5000);
       this.presets = [];
-      for (let idx = 0; (idx + 1) * 17 <= listP.length; idx++) {
-        const name = decodeCStr(listP.subarray(idx * 17, (idx + 1) * 17));
+      const NAME_OFFSET = 600;
+      const MAX_PRESETS = 300;
+      for (let idx = 0; idx < MAX_PRESETS && NAME_OFFSET + (idx + 1) * 17 <= listP.length; idx++) {
+        const name = decodeCStr(listP.subarray(NAME_OFFSET + idx * 17, NAME_OFFSET + (idx + 1) * 17));
         this.presets.push({ index: idx, slot: indexToSlotLabel(idx, 4), name: name || "Empty" });
       }
 
