@@ -402,6 +402,9 @@ export class AmperoWebMIDI {
 
     this.input = inp;
     this.output = out;
+    try { await this.input.open(); } catch {}
+    try { await this.output.open(); } catch {}
+    this.assembler = new FrameAssembler();
     this.input.onmidimessage = (e) => this._onMidiMessage(e.data);
     this.connected = true;
     this.cb.onStatus?.("syncing", `Found ${inp.name} — syncing board...`);
@@ -455,13 +458,32 @@ export class AmperoWebMIDI {
     }
   }
 
-  disconnect() {
+  async disconnect() {
     if (this.pollTimer) clearInterval(this.pollTimer);
     this.pollTimer = null;
-    if (this.input) this.input.onmidimessage = null;
+    this.polling = false;
+    for (const w of this.waiters) {
+      clearTimeout(w.timer);
+    }
+    this.waiters = [];
+    this.assembler = new FrameAssembler();
+    if (this.input) {
+      this.input.onmidimessage = null;
+      try { await this.input.close(); } catch {}
+    }
+    if (this.output) {
+      try { await this.output.close(); } catch {}
+    }
     this.input = null;
     this.output = null;
     this.connected = false;
+  }
+
+  async reconnect() {
+    this.cb.onStatus?.("syncing", "RECONNECTING // RESETTING USB-MIDI...");
+    await this.disconnect();
+    await this._sleep(180);
+    return await this.init();
   }
 
   _startPolling() {

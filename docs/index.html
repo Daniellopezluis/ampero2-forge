@@ -68,27 +68,32 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: 10px;
       background: var(--panel);
       border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px 12px;
+      border-radius: 10px;
+      padding: 12px 14px;
       flex-shrink: 0;
-      flex-wrap: wrap;
     }
 
     .status-group {
       display: flex;
       align-items: center;
-      gap: 8px;
-      font-size: 12px;
+      gap: 9px;
+      font-size: 13px;
       letter-spacing: 0.06em;
-      font-weight: 600;
+      font-weight: 700;
+      min-width: 0;
+    }
+    #statusText {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .led {
-      width: 9px;
-      height: 9px;
+      width: 10px;
+      height: 10px;
       border-radius: 50%;
       background: var(--amber);
       box-shadow: 0 0 8px var(--amber);
@@ -100,23 +105,47 @@
     .controls {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 8px;
+      flex-shrink: 0;
     }
 
     .btn {
       background: var(--panel-2);
       color: var(--text);
       border: 1px solid var(--border-hi);
-      border-radius: 6px;
-      padding: 5px 9px;
+      border-radius: 7px;
+      padding: 8px 12px;
       font-family: var(--mono);
-      font-size: 11px;
-      font-weight: 600;
-      letter-spacing: 0.04em;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
     }
-    .btn:active { transform: scale(0.97); }
-    .btn.active { border-color: var(--cyan); color: var(--cyan); background: var(--cyan-dim); }
+    .btn:active { transform: scale(0.96); }
+    .btn.icon-btn {
+      padding: 8px 11px;
+      min-width: 40px;
+    }
+    .btn.locked {
+      border-color: var(--amber);
+      color: var(--amber);
+      background: var(--amber-dim);
+      box-shadow: 0 0 12px rgba(255, 176, 32, 0.22);
+    }
+
+    .app.is-locked .hero-card,
+    .app.is-locked .scene-btn,
+    .app.is-locked .patch-row {
+      cursor: default;
+    }
+    .app.is-locked .hero-card:active,
+    .app.is-locked .scene-btn:active {
+      transform: none;
+    }
 
     /* Hero Stage Display: PREV | CURRENT | NEXT */
     .hero {
@@ -362,8 +391,8 @@
     /* Mobile Portrait Optimization (Pixel 10) */
     @media (max-width: 640px) {
       .app { gap: 6px; padding-left: 8px; padding-right: 8px; }
-      .topbar { padding: 6px 10px; }
-      .status-group { font-size: 11px; }
+      .topbar { padding: 10px 12px; }
+      .status-group { font-size: 12px; }
       .hero {
         grid-template-columns: 1fr 1fr;
         grid-template-areas:
@@ -383,16 +412,20 @@
   </style>
 </head>
 <body>
-  <div class="app">
+  <div id="app" class="app">
     <header class="topbar">
       <div class="status-group">
         <span id="led" class="led"></span>
         <span id="statusText">INIT // REQUESTING USB-MIDI...</span>
       </div>
       <div class="controls">
-        <button id="btnFilter" class="btn active" title="Toggle custom/non-empty filter">CUSTOM</button>
-        <button id="btnDemo" class="btn" title="Preview UI offline without pedal">DEMO</button>
         <button id="btnConnect" class="btn">RECONNECT</button>
+        <button id="btnLock" class="btn icon-btn" title="Lock UI (read-only stage visualizer)" aria-label="Lock UI">
+          <svg id="lockIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+            <path id="lockShackle" d="M7 11V7a5 5 0 0 1 9.9-1"></path>
+          </svg>
+        </button>
       </div>
     </header>
 
@@ -429,67 +462,22 @@
     import { AmperoWebMIDI } from "./ampero-webmidi.js";
 
     const $ = (id) => document.getElementById(id);
-    let filterMode = "custom"; // "custom" (A33+ non-empty) | "nonempty" | "all"
-    let demoMode = false;
+    let isLocked = false;
     let state = {
       connected: false,
       presets: [],
-      currentPresetIdx: 139,
+      currentPresetIdx: 128,
       currentSceneIdx: 0,
       detail: null,
     };
 
-    const DEMO_STATE = {
-      connected: false,
-      presets: [
-        { index: 128, slot: "A33-1", name: "Clean & Edge" },
-        { index: 129, slot: "A33-2", name: "JC-120 Chorus A2" },
-        { index: 130, slot: "A33-3", name: "Deluxe Rev A2" },
-        { index: 131, slot: "A33-4", name: "Matchless DC-30" },
-        { index: 132, slot: "A34-1", name: "SL68 Plexi" },
-        { index: 133, slot: "A34-2", name: "JCM800 2203 A2" },
-        { index: 134, slot: "A34-3", name: "Jubilee 2555X" },
-        { index: 135, slot: "A34-4", name: "Crunch Grunge" },
-        { index: 136, slot: "A35-1", name: "Rectifier Wall" },
-        { index: 137, slot: "A35-2", name: "Modern Cali Punk" },
-        { index: 138, slot: "A35-3", name: "TOOL Clean/Flng" },
-        { index: 139, slot: "A35-4", name: "Diezel VH4 DropC" },
-        { index: 140, slot: "A36-1", name: "No One Knows A2" },
-        { index: 141, slot: "A36-2", name: "Go With Flow A2" },
-      ],
-      currentPresetIdx: 139,
-      currentSceneIdx: 0,
-      detail: {
-        name: "Diezel VH4 DropC",
-        nScenes: 4,
-        scenes: [
-          { index: 0, name: "RawVH4", enabled: [true, false, false, false, false, true, true, false, false, false, false, false] },
-          { index: 1, name: "DropC", enabled: [true, false, true, false, false, true, true, false, false, false, false, false] },
-          { index: 2, name: "TOOLFlg", enabled: [true, false, false, false, false, true, true, true, true, false, false, false] },
-          { index: 3, name: "PrgLead", enabled: [true, true, true, false, false, true, true, false, true, false, false, false] },
-        ],
-        blocks: [
-          { slot: 0, module: "DYN", label: "DYN" },
-          { slot: 1, module: "WAH", label: "WAH" },
-          { slot: 2, module: "DRV", label: "DRV" },
-          { slot: 5, module: "NAM", label: "NAM: Diezel VH4 Ch3" },
-          { slot: 6, module: "EQ", label: "EQ" },
-          { slot: 7, module: "MOD", label: "MOD" },
-          { slot: 8, module: "DLY", label: "DLY" },
-        ],
-      },
-    };
-
     const client = new AmperoWebMIDI({
       onStatus: (level, msg) => {
-        if (demoMode) return;
         const led = $("led");
         led.className = "led" + (level === "online" ? " online" : level === "error" ? " error" : "");
         $("statusText").textContent = msg;
       },
       onSync: (snap) => {
-        demoMode = false;
-        $("btnDemo").classList.remove("active");
         state = snap;
         render();
       },
@@ -497,9 +485,6 @@
 
     function getVisiblePresets() {
       const list = state.presets || [];
-      if (filterMode === "all") return list;
-      if (filterMode === "nonempty") return list.filter((p) => p.name && p.name !== "Empty");
-      // "custom": A33-1 (index 128) onwards, non-empty (plus current if outside range)
       return list.filter(
         (p) => (p.index >= 128 && p.name && p.name !== "Empty") || p.index === state.currentPresetIdx
       );
@@ -569,21 +554,13 @@
     }
 
     function jumpToPreset(idx) {
-      if (demoMode) {
-        state.currentPresetIdx = idx;
-        render();
-      } else {
-        client.selectPreset(idx);
-      }
+      if (isLocked) return;
+      client.selectPreset(idx);
     }
 
     function jumpToScene(sc) {
-      if (demoMode) {
-        state.currentSceneIdx = sc;
-        render();
-      } else {
-        client.selectScene(sc);
-      }
+      if (isLocked) return;
+      client.selectScene(sc);
     }
 
     function escapeHtml(s) {
@@ -591,31 +568,15 @@
     }
 
     // Controls
-    $("btnFilter").onclick = () => {
-      const order = ["custom", "nonempty", "all"];
-      filterMode = order[(order.indexOf(filterMode) + 1) % order.length];
-      $("btnFilter").textContent = filterMode === "custom" ? "CUSTOM" : filterMode === "nonempty" ? "USED" : "ALL";
-      render();
-    };
-
-    $("btnDemo").onclick = () => {
-      demoMode = !demoMode;
-      $("btnDemo").classList.toggle("active", demoMode);
-      if (demoMode) {
-        $("led").className = "led online";
-        $("statusText").textContent = "DEMO MODE // OFFLINE PREVIEW";
-        state = structuredClone(DEMO_STATE);
-        render();
-      } else {
-        client.init();
-      }
-    };
-
     $("btnConnect").onclick = () => {
-      demoMode = false;
-      $("btnDemo").classList.remove("active");
-      client.disconnect();
-      client.init();
+      client.reconnect();
+    };
+
+    $("btnLock").onclick = () => {
+      isLocked = !isLocked;
+      $("btnLock").classList.toggle("locked", isLocked);
+      $("app").classList.toggle("is-locked", isLocked);
+      $("lockShackle").setAttribute("d", isLocked ? "M7 11V7a5 5 0 0 1 10 0v4" : "M7 11V7a5 5 0 0 1 9.9-1");
     };
 
     // Keep screen awake on Pixel 10 during live playing
