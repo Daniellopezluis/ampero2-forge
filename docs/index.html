@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0A0D10" />
+  <title>AMPERO II // STAGE MONITOR</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <style>
+    :root {
+      --bg: #080B0E;
+      --panel: #0F141A;
+      --panel-2: #141B23;
+      --border: #1F2B38;
+      --border-hi: #2E4257;
+      --text: #E6EDF3;
+      --muted: #7D8B99;
+      --cyan: #00E5FF;
+      --cyan-dim: rgba(0, 229, 255, 0.12);
+      --green: #22E584;
+      --green-dim: rgba(34, 229, 132, 0.14);
+      --amber: #FFB020;
+      --amber-dim: rgba(255, 176, 32, 0.12);
+      --red: #FF4D5E;
+      --mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--mono);
+      overflow: hidden;
+      user-select: none;
+    }
+
+    /* Subtle terminal grid texture */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background-image: linear-gradient(rgba(0, 229, 255, 0.025) 1px, transparent 1px),
+                        linear-gradient(90deg, rgba(0, 229, 255, 0.025) 1px, transparent 1px);
+      background-size: 28px 28px;
+      z-index: 0;
+    }
+
+    .app {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: env(safe-area-inset-top, 8px) 10px env(safe-area-inset-bottom, 8px);
+      gap: 8px;
+    }
+
+    /* Top Status Bar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+
+    .status-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      font-weight: 600;
+    }
+
+    .led {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--amber);
+      box-shadow: 0 0 8px var(--amber);
+      flex-shrink: 0;
+    }
+    .led.online { background: var(--green); box-shadow: 0 0 10px var(--green); }
+    .led.error { background: var(--red); box-shadow: 0 0 10px var(--red); }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border-hi);
+      border-radius: 6px;
+      padding: 5px 9px;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn.active { border-color: var(--cyan); color: var(--cyan); background: var(--cyan-dim); }
+
+    /* Hero Stage Display: PREV | CURRENT | NEXT */
+    .hero {
+      display: grid;
+      grid-template-columns: 1fr 1.6fr 1fr;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .hero-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      cursor: pointer;
+      transition: border-color 0.12s, background 0.12s;
+      min-width: 0;
+    }
+    .hero-card:active { transform: scale(0.985); }
+
+    .hero-card.neighbor {
+      border-color: rgba(255, 176, 32, 0.35);
+      background: linear-gradient(180deg, rgba(255, 176, 32, 0.06), var(--panel));
+    }
+
+    .hero-card.current {
+      border: 1.5px solid var(--cyan);
+      background: linear-gradient(180deg, rgba(0, 229, 255, 0.11), var(--panel));
+      box-shadow: 0 0 18px rgba(0, 229, 255, 0.14);
+      text-align: center;
+      padding: 12px 14px;
+    }
+
+    .hero-tag {
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .hero-card.neighbor .hero-tag { color: var(--amber); }
+    .hero-card.current .hero-tag { color: var(--cyan); }
+
+    .hero-slot {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--amber);
+    }
+    .hero-card.current .hero-slot {
+      font-size: 18px;
+      color: var(--cyan);
+      letter-spacing: 0.08em;
+    }
+
+    .hero-name {
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 2px;
+    }
+    .hero-card.current .hero-name {
+      font-size: clamp(20px, 4.5vw, 30px);
+      font-weight: 800;
+      color: #FFFFFF;
+      letter-spacing: -0.01em;
+      margin-top: 3px;
+    }
+
+    /* Scenes Row */
+    .scenes {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .scene-btn {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 6px;
+      text-align: center;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+    .scene-btn:active { transform: scale(0.97); }
+    .scene-btn.active {
+      border-color: var(--green);
+      background: var(--green-dim);
+      box-shadow: 0 0 14px rgba(34, 229, 132, 0.18);
+    }
+    .scene-num {
+      font-size: 10px;
+      color: var(--muted);
+      letter-spacing: 0.1em;
+    }
+    .scene-btn.active .scene-num { color: var(--green); font-weight: 700; }
+    .scene-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+    .scene-btn.active .scene-name { color: #FFFFFF; }
+
+    /* Live Effects Chain Strip */
+    .chain-panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .chain-panel::-webkit-scrollbar { display: none; }
+
+    .chain-label {
+      font-size: 10px;
+      color: var(--muted);
+      letter-spacing: 0.1em;
+      margin-right: 4px;
+      flex-shrink: 0;
+    }
+
+    .fx-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 8px;
+      border-radius: 5px;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: #0B0F14;
+      color: var(--muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .fx-chip .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #334155;
+    }
+    .fx-chip.on {
+      border-color: rgba(0, 229, 255, 0.45);
+      color: var(--text);
+      background: rgba(0, 229, 255, 0.08);
+    }
+    .fx-chip.on .dot {
+      background: var(--cyan);
+      box-shadow: 0 0 6px var(--cyan);
+    }
+    .fx-chip.nam.on {
+      border-color: rgba(34, 229, 132, 0.55);
+      background: rgba(34, 229, 132, 0.10);
+    }
+    .fx-chip.nam.on .dot {
+      background: var(--green);
+      box-shadow: 0 0 6px var(--green);
+    }
+
+    /* Scrollable Patch List */
+    .list-wrap {
+      flex: 1;
+      min-height: 0;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow-y: auto;
+      padding: 6px;
+    }
+
+    .patch-row {
+      display: grid;
+      grid-template-columns: 74px 1fr auto;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      margin-bottom: 4px;
+    }
+    .patch-row:hover { background: rgba(255, 255, 255, 0.025); }
+    .patch-row.empty { opacity: 0.35; }
+
+    .patch-row.is-current {
+      background: var(--cyan-dim);
+      border-color: var(--cyan);
+      box-shadow: inset 3px 0 0 var(--cyan);
+    }
+    .patch-row.is-prev, .patch-row.is-next {
+      background: var(--amber-dim);
+      border-color: rgba(255, 176, 32, 0.45);
+    }
+
+    .p-slot {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .patch-row.is-current .p-slot { color: var(--cyan); }
+    .patch-row.is-prev .p-slot, .patch-row.is-next .p-slot { color: var(--amber); }
+
+    .p-name {
+      font-size: 15px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .patch-row.is-current .p-name { color: #FFFFFF; font-weight: 800; }
+
+    .p-badge {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      padding: 3px 7px;
+      border-radius: 4px;
+      border: 1px solid transparent;
+    }
+    .p-badge.cur { color: var(--cyan); border-color: var(--cyan); background: rgba(0, 229, 255, 0.12); }
+    .p-badge.adj { color: var(--amber); border-color: var(--amber); background: rgba(255, 176, 32, 0.10); }
+
+    /* Mobile Portrait Optimization (Pixel 10) */
+    @media (max-width: 640px) {
+      .hero {
+        grid-template-columns: 1fr 1fr;
+        grid-template-areas:
+          "cur cur"
+          "prev next";
+      }
+      .hero-card.current { grid-area: cur; }
+      .hero-card.prev { grid-area: prev; }
+      .hero-card.next { grid-area: next; }
+      .hero-card.next { text-align: right; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="status-group">
+        <span id="led" class="led"></span>
+        <span id="statusText">INIT // REQUESTING USB-MIDI...</span>
+      </div>
+      <div class="controls">
+        <button id="btnFilter" class="btn active" title="Toggle custom/non-empty filter">CUSTOM</button>
+        <button id="btnDemo" class="btn" title="Preview UI offline without pedal">DEMO</button>
+        <button id="btnConnect" class="btn">RECONNECT</button>
+      </div>
+    </header>
+
+    <section class="hero">
+      <div id="cardPrev" class="hero-card neighbor prev">
+        <div class="hero-tag">← PREV [B]</div>
+        <div id="prevSlot" class="hero-slot">---</div>
+        <div id="prevName" class="hero-name">---</div>
+      </div>
+
+      <div id="cardCur" class="hero-card current">
+        <div class="hero-tag">ACTIVE PATCH</div>
+        <div id="curSlot" class="hero-slot">---</div>
+        <div id="curName" class="hero-name">CONNECT AMPERO II</div>
+      </div>
+
+      <div id="cardNext" class="hero-card neighbor next">
+        <div class="hero-tag">NEXT [A] →</div>
+        <div id="nextSlot" class="hero-slot">---</div>
+        <div id="nextName" class="hero-name">---</div>
+      </div>
+    </section>
+
+    <section id="scenesRow" class="scenes">
+      <div class="scene-btn"><span class="scene-num">S1</span><span class="scene-name">---</span></div>
+      <div class="scene-btn"><span class="scene-num">S2</span><span class="scene-name">---</span></div>
+      <div class="scene-btn"><span class="scene-num">S3</span><span class="scene-name">---</span></div>
+      <div class="scene-btn"><span class="scene-num">S4</span><span class="scene-name">---</span></div>
+    </section>
+
+    <section id="chainPanel" class="chain-panel">
+      <span class="chain-label">CHAIN //</span>
+      <span class="fx-chip"><span class="dot"></span>Plug Ampero II via USB-C to sync live effects</span>
+    </section>
+
+    <main id="patchList" class="list-wrap"></main>
+  </div>
+
+  <script type="module">
+    import { AmperoWebMIDI } from "./ampero-webmidi.js";
+
+    const $ = (id) => document.getElementById(id);
+    let filterMode = "custom"; // "custom" (A33+ non-empty) | "nonempty" | "all"
+    let demoMode = false;
+    let state = {
+      connected: false,
+      presets: [],
+      currentPresetIdx: 139,
+      currentSceneIdx: 0,
+      detail: null,
+    };
+
+    const DEMO_STATE = {
+      connected: false,
+      presets: [
+        { index: 128, slot: "A33-1", name: "Clean & Edge" },
+        { index: 129, slot: "A33-2", name: "JC-120 Chorus A2" },
+        { index: 130, slot: "A33-3", name: "Deluxe Rev A2" },
+        { index: 131, slot: "A33-4", name: "Matchless DC-30" },
+        { index: 132, slot: "A34-1", name: "SL68 Plexi" },
+        { index: 133, slot: "A34-2", name: "JCM800 2203 A2" },
+        { index: 134, slot: "A34-3", name: "Jubilee 2555X" },
+        { index: 135, slot: "A34-4", name: "Crunch Grunge" },
+        { index: 136, slot: "A35-1", name: "Rectifier Wall" },
+        { index: 137, slot: "A35-2", name: "Modern Cali Punk" },
+        { index: 138, slot: "A35-3", name: "TOOL Clean/Flng" },
+        { index: 139, slot: "A35-4", name: "Diezel VH4 DropC" },
+        { index: 140, slot: "A36-1", name: "No One Knows A2" },
+        { index: 141, slot: "A36-2", name: "Go With Flow A2" },
+      ],
+      currentPresetIdx: 139,
+      currentSceneIdx: 0,
+      detail: {
+        name: "Diezel VH4 DropC",
+        nScenes: 4,
+        scenes: [
+          { index: 0, name: "RawVH4", enabled: [true, false, false, false, false, true, true, false, false, false, false, false] },
+          { index: 1, name: "DropC", enabled: [true, false, true, false, false, true, true, false, false, false, false, false] },
+          { index: 2, name: "TOOLFlg", enabled: [true, false, false, false, false, true, true, true, true, false, false, false] },
+          { index: 3, name: "PrgLead", enabled: [true, true, true, false, false, true, true, false, true, false, false, false] },
+        ],
+        blocks: [
+          { slot: 0, module: "DYN", label: "DYN" },
+          { slot: 1, module: "WAH", label: "WAH" },
+          { slot: 2, module: "DRV", label: "DRV" },
+          { slot: 5, module: "NAM", label: "NAM: Diezel VH4 Ch3" },
+          { slot: 6, module: "EQ", label: "EQ" },
+          { slot: 7, module: "MOD", label: "MOD" },
+          { slot: 8, module: "DLY", label: "DLY" },
+        ],
+      },
+    };
+
+    const client = new AmperoWebMIDI({
+      onStatus: (level, msg) => {
+        if (demoMode) return;
+        const led = $("led");
+        led.className = "led" + (level === "online" ? " online" : level === "error" ? " error" : "");
+        $("statusText").textContent = msg;
+      },
+      onSync: (snap) => {
+        demoMode = false;
+        $("btnDemo").classList.remove("active");
+        state = snap;
+        render();
+      },
+    });
+
+    function getVisiblePresets() {
+      const list = state.presets || [];
+      if (filterMode === "all") return list;
+      if (filterMode === "nonempty") return list.filter((p) => p.name && p.name !== "Empty");
+      // "custom": A33-1 (index 128) onwards, non-empty (plus current if outside range)
+      return list.filter(
+        (p) => (p.index >= 128 && p.name && p.name !== "Empty") || p.index === state.currentPresetIdx
+      );
+    }
+
+    function render() {
+      const visible = getVisiblePresets();
+      const curPos = visible.findIndex((p) => p.index === state.currentPresetIdx);
+      const cur = curPos >= 0 ? visible[curPos] : state.presets[state.currentPresetIdx];
+      const prev = curPos > 0 ? visible[curPos - 1] : null;
+      const next = curPos >= 0 && curPos < visible.length - 1 ? visible[curPos + 1] : null;
+
+      $("curSlot").textContent = cur ? cur.slot : "---";
+      $("curName").textContent = cur ? cur.name : "NO PRESET";
+
+      $("prevSlot").textContent = prev ? prev.slot : "---";
+      $("prevName").textContent = prev ? prev.name : "START OF LIST";
+      $("cardPrev").onclick = () => prev && jumpToPreset(prev.index);
+
+      $("nextSlot").textContent = next ? next.slot : "---";
+      $("nextName").textContent = next ? next.name : "END OF LIST";
+      $("cardNext").onclick = () => next && jumpToPreset(next.index);
+
+      // Render Scenes
+      const scenesRow = $("scenesRow");
+      const scenes = state.detail?.scenes || [
+        { index: 0, name: "Scene 1" }, { index: 1, name: "Scene 2" },
+        { index: 2, name: "Scene 3" }, { index: 3, name: "Scene 4" },
+      ];
+      scenesRow.style.gridTemplateColumns = `repeat(${scenes.length}, 1fr)`;
+      scenesRow.innerHTML = "";
+      for (const sc of scenes) {
+        const el = document.createElement("div");
+        el.className = "scene-btn" + (sc.index === state.currentSceneIdx ? " active" : "");
+        el.innerHTML = `<span class="scene-num">S${sc.index + 1}</span><span class="scene-name">${escapeHtml(sc.name)}</span>`;
+        el.onclick = () => jumpToScene(sc.index);
+        scenesRow.appendChild(el);
+      }
+
+      // Render Signal Chain Chips
+      const chainPanel = $("chainPanel");
+      const blocks = state.detail?.blocks || [];
+      const activeScene = scenes[state.currentSceneIdx];
+      if (blocks.length > 0) {
+        chainPanel.innerHTML = `<span class="chain-label">CHAIN //</span>` + blocks.map((b) => {
+          const isOn = activeScene?.enabled ? activeScene.enabled[b.slot] : true;
+          const isNam = b.module === "NAM";
+          return `<span class="fx-chip${isOn ? " on" : ""}${isNam ? " nam" : ""}"><span class="dot"></span>${escapeHtml(b.label)}</span>`;
+        }).join("");
+      }
+
+      // Render Scrollable Patch List
+      const listEl = $("patchList");
+      listEl.innerHTML = "";
+      for (const p of visible) {
+        const isCur = p.index === state.currentPresetIdx;
+        const isPrev = prev && p.index === prev.index;
+        const isNext = next && p.index === next.index;
+        const row = document.createElement("div");
+        row.className = "patch-row"
+          + (p.name === "Empty" ? " empty" : "")
+          + (isCur ? " is-current" : "")
+          + (isPrev ? " is-prev" : "")
+          + (isNext ? " is-next" : "");
+        const badge = isCur
+          ? `<span class="p-badge cur">ACTIVE</span>`
+          : isPrev
+          ? `<span class="p-badge adj">← PREV</span>`
+          : isNext
+          ? `<span class="p-badge adj">NEXT →</span>`
+          : "";
+        row.innerHTML = `<span class="p-slot">${p.slot}</span><span class="p-name">${escapeHtml(p.name)}</span>${badge}`;
+        row.onclick = () => jumpToPreset(p.index);
+        listEl.appendChild(row);
+        if (isCur) {
+          requestAnimationFrame(() => row.scrollIntoView({ block: "center", behavior: "smooth" }));
+        }
+      }
+    }
+
+    function jumpToPreset(idx) {
+      if (demoMode) {
+        state.currentPresetIdx = idx;
+        render();
+      } else {
+        client.selectPreset(idx);
+      }
+    }
+
+    function jumpToScene(sc) {
+      if (demoMode) {
+        state.currentSceneIdx = sc;
+        render();
+      } else {
+        client.selectScene(sc);
+      }
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    // Controls
+    $("btnFilter").onclick = () => {
+      const order = ["custom", "nonempty", "all"];
+      filterMode = order[(order.indexOf(filterMode) + 1) % order.length];
+      $("btnFilter").textContent = filterMode === "custom" ? "CUSTOM" : filterMode === "nonempty" ? "USED" : "ALL";
+      render();
+    };
+
+    $("btnDemo").onclick = () => {
+      demoMode = !demoMode;
+      $("btnDemo").classList.toggle("active", demoMode);
+      if (demoMode) {
+        $("led").className = "led online";
+        $("statusText").textContent = "DEMO MODE // OFFLINE PREVIEW";
+        state = structuredClone(DEMO_STATE);
+        render();
+      } else {
+        client.init();
+      }
+    };
+
+    $("btnConnect").onclick = () => {
+      demoMode = false;
+      $("btnDemo").classList.remove("active");
+      client.disconnect();
+      client.init();
+    };
+
+    // Keep screen awake on Pixel 10 during live playing
+    async function requestWakeLock() {
+      try {
+        if ("wakeLock" in navigator) await navigator.wakeLock.request("screen");
+      } catch {}
+    }
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") requestWakeLock();
+    });
+
+    // Register offline PWA service worker & auto-connect on launch
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+    requestWakeLock();
+    client.init();
+  </script>
+</body>
+</html>

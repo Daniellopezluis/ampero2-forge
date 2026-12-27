@@ -14,6 +14,7 @@ An unofficial open-source **toolkit & Model Context Protocol (MCP) server** for 
 - **TONE3000 Integration:** OAuth PKCE login + search, trending feeds, and `.nam` capture downloads.
 - **Real-Guitar WDM-KS USB Re-Amp LUFS Leveler (`scripts/`):** Record your own dry guitar DI off Ampero II USB In Ch 7, calibrate live against any reference patch, and level-match clean/rhythm/lead scenes with a strict `-6.0 dBFS` peak ceiling.
 - **Live Per-Slot DSP Headroom Checker (`scripts/dsp_check.py`):** Queries firmware telemetry (`0x010a0003`) to verify zero DSP overload before saving patches.
+- **Live Stage Monitor PWA (`docs/`):** Zero-install terminal-style WebMIDI stage companion for Android (Chrome) and Desktop over USB-C — auto-connects on launch, highlights Active / Prev / Next patches, live Scenes 1–4, and active effect blocks, with Wake Lock & offline PWA support.
 - **Versioned PowerShell Backup & Restore Kit (`tools/backup/`):** SHA-256 verified snapshots and portable `.zip` archives for Windows.
 - **AI Tone-Builder Playbook Template (`skills/ampero2-tone-builder/SKILL.template.md`):** Ready-to-customize skill encoding Ampero II v1.4.0 hardware safety rules and signal-chain conventions.
 
